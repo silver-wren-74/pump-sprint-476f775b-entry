@@ -84,10 +84,16 @@ def record_tape(batch):
         if e["event"] != "TradeEvent":
             continue
         mint = e["mint"]
-        amount = int(e.get("sol_amount") or e.get("quote_amount") or 0)
+        try:
+            amount = int(e.get("sol_amount") or e.get("quote_amount") or 0)
+            vt = int(e.get("virtual_token_reserves") or 0)
+            vq = int(e.get("virtual_quote_reserves")
+                     or e.get("virtual_sol_reserves") or 0)
+        except (TypeError, ValueError):
+            continue  # one malformed print must not kill the bot
+        if amount <= 0:
+            continue  # zero-amount prints carry no flow signal
         signed = amount if e.get("is_buy") else -amount
-        vt = int(e.get("virtual_token_reserves") or 0)
-        vq = int(e.get("virtual_quote_reserves") or e.get("virtual_sol_reserves") or 0)
         price = (vq / vt) if vt > 0 else 0.0
         dq = tape.setdefault(mint, deque())
         dq.append((slot, signed, e.get("user", ""), price))
